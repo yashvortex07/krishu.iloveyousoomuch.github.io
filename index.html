@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>I love you Krisha</title>
+<meta name="claude:search" content="3D pixel-art bouquet of purple lavender tulips in kraft paper with a pink ribbon that slowly turns, with the words I love you Krisha glowing behind it. Petals swirl around, code types at the bottom. Tap to replay the growing animation. A romantic gift page, similar to dot-art 3D flower animations.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:#050304}
+body{display:flex;align-items:center;justify-content:center;overflow:hidden}
+.w{position:relative;height:min(100%,calc(100vw*20/9));aspect-ratio:9/20;max-width:100%}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer}
+.mark{position:absolute;left:8px;bottom:19.5%;font:600 10px/1 ui-monospace,Menlo,Consolas,monospace;color:#e9d9c8;pointer-events:none}
+.code{position:absolute;left:0;right:0;bottom:0;height:19%;margin:0;padding:4px 8px;box-sizing:border-box;overflow:hidden;font:9px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#c9b8a6;white-space:pre;background:linear-gradient(transparent,rgba(4,2,3,.9) 30%);pointer-events:none;display:flex;align-items:flex-end}
+</style>
+</head>
+<body>
+<div class="w"><canvas id="c" width="144" height="320" aria-label="3D pink tulip bouquet with the words I love you Krisha behind it"></canvas><div class="mark">yashvortex</div><pre class="code" id="code"></pre></div>
+<script>
+// ---- Yahan apna text badal sakte ho ----
+const LINES = ['I love you', 'Krisha'];
+// ----------------------------------------
+const cv = document.getElementById('c'), ctx = cv.getContext('2d', { willReadFrequently: true });
+const W = 144, H = 320, BX = 72;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = x => 1 - Math.pow(1 - clamp(x), 3);
+const ease2 = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const hs = n => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;
+
+// ---------- 3D bouquet ----------
+let R3 = null, scene, cam, bq, cone, tail, gyp, band, bow, tulips = [];
+const glc = document.createElement('canvas'); glc.width = W; glc.height = H;
+function build3D() {
+  R3 = new THREE.WebGLRenderer({ canvas: glc, alpha: true, antialias: false, preserveDrawingBuffer: true });
+  R3.setPixelRatio(1); R3.setSize(W, H, false); R3.setClearColor(0, 0);
+  scene = new THREE.Scene();
+  cam = new THREE.PerspectiveCamera(35, W / H, 1, 60);
+  cam.position.set(0, 3.4, 19.5); cam.lookAt(0, .45, 0);
+  scene.add(new THREE.AmbientLight(0xffd9cc, .8));
+  const dl = new THREE.DirectionalLight(0xffe2c0, 1.05); dl.position.set(-4, 6, 7); scene.add(dl);
+  const rl = new THREE.DirectionalLight(0xb9a0ff, .4); rl.position.set(5, 1, -4); scene.add(rl);
+  bq = new THREE.Group(); scene.add(bq);
+
+  // tulip head: lathe cup with six lobes and pink gradient
+  const prof = [[0,0],[.3,.04],[.55,.3],[.66,.68],[.58,1.05],[.34,1.33],[.07,1.5]].map(p => new THREE.Vector2(p[0], p[1]));
+  const hg = new THREE.LatheGeometry(prof, 12), pp = hg.attributes.position, cols = [];
+  for (let i = 0; i < pp.count; i++) {
+    const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i), a = Math.atan2(z, x), lobe = Math.cos(6 * a), k = 1 + .09 * lobe * clamp(y / .8);
+    pp.setX(i, x * k); pp.setZ(i, z * k);
+    const m = clamp(y / 1.5), sh = .9 + .1 * lobe;
+    cols.push((.46 + .38 * m) * sh, (.28 + .42 * m) * sh, (.70 + .25 * m) * sh);
+  }
+  hg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); hg.computeVertexNormals();
+  const tints = [0xffffff, 0xf0e6ff, 0xe3d6ff, 0xf5eaff, 0xdccbff].map(c => new THREE.MeshLambertMaterial({ color: c, vertexColors: true, flatShading: true }));
+  const stemM = new THREE.MeshLambertMaterial({ color: 0x4e7c38, flatShading: true });
+  const N = 54, Y = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < N; i++) {
+    const ph = Math.acos(1 - (i + .5) / N * (1 - Math.cos(.72))), th = i * 2.39996;
+    const dir = new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
+    const L = 3.1 - ph * 1.3 + (hs(i) - .5) * .3, end = dir.clone().multiplyScalar(L);
+    const mid = end.clone().multiplyScalar(.5); mid.x += (hs(i + 5) - .5) * .25; mid.z += (hs(i + 9) - .5) * .25;
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(), mid, end]), 8, .035, 5), stemM));
+    const h = new THREE.Mesh(hg, tints[i % 5]); h.position.copy(end); h.quaternion.setFromUnitVectors(Y, dir); h.rotateY(hs(i + 2) * 6.28); h.scale.setScalar(.5 + hs(i + 3) * .08);
+    g.add(h); g.userData.d = 1.2 + i * .045 + hs(i + 1) * .15; tulips.push(g); bq.add(g);
+  }
+  // kraft paper cone
+  const cg = new THREE.CylinderGeometry(1.9, .5, 3.3, 40, 8, true), cp = cg.attributes.position;
+  for (let i = 0; i < cp.count; i++) {
+    const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), k = 1 + .07 * Math.sin(7 * Math.atan2(z, x) + y * 2) * (y + 1.65) / 3.3;
+    cp.setX(i, x * k); cp.setZ(i, z * k); cp.setY(i, y + Math.pow((y + 1.65) / 3.3, 4) * 1.3 * Math.pow(Math.max(0, Math.cos(2 * Math.atan2(z, x))), 1.5));
+  }
+  cg.computeVertexNormals(); cg.translate(0, 1.65, 0);
+  cone = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: 0xd9ab72, side: THREE.DoubleSide, flatShading: true }));
+  cone.position.y = -1.4; bq.add(cone);
+  const tg2 = new THREE.CylinderGeometry(.5, 1.15, 1.7, 36, 8, true), tp = tg2.attributes.position;
+  for (let i = 0; i < tp.count; i++) { const x = tp.getX(i), y = tp.getY(i), z = tp.getZ(i), a = Math.atan2(z, x), k = 1 + .09 * Math.sin(6 * a + y * 3) + .05 * Math.sin(13 * a) + .1 * Math.sin(9 * a) * Math.max(0, -y); tp.setX(i, x * k); tp.setZ(i, z * k); if (y < -.8) tp.setY(i, y + .22 * Math.sin(5 * a) + .08 * Math.sin(11 * a)); }
+  tg2.computeVertexNormals(); tg2.translate(0, -.85, 0);
+  tail = new THREE.Mesh(tg2, cone.material); tail.position.y = -1.4; bq.add(tail);
+  const bun = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, 1.7, 12), new THREE.MeshLambertMaterial({ color: 0x6d8f4a })); bun.position.y = -1.05; tail.add(bun);
+  const cap = new THREE.Mesh(new THREE.CircleGeometry(.36, 12), new THREE.MeshLambertMaterial({ color: 0xd8e0a8, side: THREE.DoubleSide })); cap.rotation.x = Math.PI / 2; cap.position.y = -1.9; tail.add(cap);
+  const RR = y => .5 + (y + 1.4) / 3.3 * 1.4, pink = new THREE.MeshLambertMaterial({ color: 0xee8a98, side: THREE.DoubleSide, flatShading: true, emissive: 0x4a1620 });
+  band = new THREE.Mesh(new THREE.CylinderGeometry(RR(-.95) + .1, RR(-1.25) + .1, .3, 40, 1, true), pink); band.position.y = -1.1; bq.add(band);
+  bow = new THREE.Group(); bow.position.set(0, -1.2, RR(-1.2) + .2);
+  for (const s of [-1, 1]) {
+    const lp = new THREE.Mesh(new THREE.SphereGeometry(.32, 10, 8), pink); lp.scale.set(1.5, .8, .3); lp.position.x = s * .45; lp.rotation.z = s * .35; bow.add(lp);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(.16, 2.1, .04).translate(0, -1.05, 0), pink); tl.position.set(s * .2, -.2, 0); tl.rotation.set(-.38, 0, s * .07); bow.add(tl);
+  }
+  const kn = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), pink); kn.scale.z = .7; bow.add(kn); bq.add(bow);
+  gyp = new THREE.Group();
+  const gm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.08, 0), new THREE.MeshLambertMaterial({ color: 0xfff6ef, emissive: 0x403830, flatShading: true }), 150), mm = new THREE.Matrix4();
+  for (let s = 0; s < 30; s++) {
+    const ph = .12 + .55 * hs(s + 70), th = hs(s + 71) * 6.28, L = 2.3 + .9 * hs(s + 72), c = new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)).multiplyScalar(L);
+    for (let q = 0; q < 5; q++) { mm.makeTranslation(c.x + (hs(s * 7 + q) - .5) * .5, c.y + (hs(s * 7 + q + 3) - .5) * .5, c.z + (hs(s * 7 + q + 5) - .5) * .5); gm.setMatrixAt(s * 5 + q, mm); }
+  }
+  gyp.add(gm); bq.add(gyp);
+}
+function update3D(t) {
+  cone.scale.y = Math.max(.001, ease2((t - .7) / 1.7)); tail.scale.y = Math.max(.001, ease2((t - .1) / .9));
+  for (const g of tulips) { const s = ease2((t - g.userData.d) / 2.2); g.visible = s > 0; g.scale.setScalar(Math.max(.001, s)); }
+  const rb = ease2((t - 4) / .8); band.visible = rb > 0; band.scale.set(Math.max(.001, rb), 1, Math.max(.001, rb));
+  const rw = ease2((t - 4.6) / .8); bow.visible = rw > 0; bow.scale.setScalar(Math.max(.001, rw) * 1.4);
+  const gg = ease2((t - 3.2) / 1.6); gyp.visible = gg > 0; gyp.scale.setScalar(Math.max(.001, gg));
+  bq.rotation.y = reduce ? 0 : ease2((t - 5) / 2) * .8 * Math.sin((t - 5) * .6);
+  bq.rotation.z = reduce ? 0 : .03 * Math.sin(t * .9);
+}
+try { build3D(); } catch (e) { R3 = null; }
+
+// ---------- 2D layers ----------
+const swirl = [];
+for (let i = 0; i < 16; i++) swirl.push({ ph: hs(i) * 6.28, w: (.7 + hs(i + 1) * .5) * (i % 2 ? 1 : -1), rx: 60 + hs(i + 2) * 14, y0: hs(i + 3) * 200, vy: 10 + hs(i + 4) * 12, s: 2 + hs(i + 5) * 1.6, c: ['#a88bd9', '#c3a9ee', '#8566b8', '#d9c6f7'][i % 4] });
+function swirlDraw(t, front, a) {
+  for (const p of swirl) {
+    const th = p.ph + t * p.w, z = Math.sin(th);
+    if ((z > 0) !== front) continue;
+    const yy = (p.y0 + t * p.vy) % 200, fade = clamp(Math.min(yy, 200 - yy) / 25);
+    ctx.globalAlpha = a * fade * (.55 + .45 * Math.abs(z));
+    ctx.fillStyle = p.c; ctx.save(); ctx.translate(BX + Math.cos(th) * p.rx, 40 + yy); ctx.rotate(th * 2 + t);
+    ctx.beginPath(); ctx.ellipse(0, 0, p.s * 1.5, p.s * .85, 0, 0, 6.28); ctx.fill(); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+const parts = [];
+for (let i = 0; i < 34; i++) parts.push({ x: hs(i + 20) * W, y: hs(i + 21) * H, vy: 6 + hs(i + 22) * 9, ph: hs(i + 23) * 6.28, s: i % 2 ? 2 : 3, c: ['#a88bd9', '#c3a9ee', '#8566b8', '#d9c6f7'][i % 4] });
+function loveText(t) {
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const sizes = [16, 25], ys = [20, 46], bob = Math.sin(t * 1.3) * .8;
+  LINES.forEach((ln, i) => {
+    ctx.font = `${sizes[i] || 24}px Pacifico, 'Brush Script MT', cursive`;
+    const pr = ease2((t - .5 - i * 1.5) / 1.6);
+    if (pr <= 0) return;
+    const tw = ctx.measureText(ln).width, y = (ys[i] || 70 + i * 28) + bob;
+    ctx.save(); ctx.beginPath(); ctx.rect(BX - tw / 2 - 8, 0, (tw + 16) * pr, H); ctx.clip();
+    ctx.shadowColor = `rgba(255,110,140,${.75 + .2 * Math.sin(t * 2)})`; ctx.shadowBlur = 9;
+    ctx.fillStyle = '#ffd3da'; ctx.fillText(ln, BX, y);
+    ctx.shadowBlur = 0; ctx.fillStyle = '#fff0f2'; ctx.fillText(ln, BX, y - .4);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+const codeEl = document.getElementById('code');
+const SRC = `for petal in range(3):\n  outer = petal % 2 == 0\n  turn = rng.uniform(-0.18, 0.18)\n  height = TULIP_HEIGHT * tall\n  r = np.polyval(profile, s)\n  r *= 1 + flare * s ** 2\n  color = mix(PETAL_DEEP, PETAL_PINK, flame)\n  vein = 0.5 + 0.5 * np.sin(14 * u)\n  border = 0.78 + 0.07 * np.sin(17 * s)\n  if not outer:\n    color = mix(color, PETAL_PALE, 0.3)\n  grid.append(surface_grid(r, height))\n  self._add_path(i, grid, color)\n`;
+const B4 = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+function dither() {
+  const im = ctx.getImageData(0, 0, W, H), d = im.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const th = (B4[(y & 3) * 4 + (x & 3)] / 16 - .5) * 38, i = (y * W + x) * 4;
+    for (let c = 0; c < 3; c++) d[i + c] = Math.round(clamp((d[i + c] + th) / 255) * 7) / 7 * 255;
+  }
+  ctx.putImageData(im, 0, 0);
+}
+
+let t0 = null, last = 0;
+cv.addEventListener('pointerdown', () => { t0 = null; });
+function frame(now) {
+  if (t0 === null) { t0 = now; last = now; }
+  const t = reduce ? 12 : (now - t0) / 1000, dt = Math.min(.05, (now - last) / 1000); last = now;
+  const bg = ctx.createRadialGradient(72, 150, 10, 72, 150, 210);
+  bg.addColorStop(0, '#2b1a14'); bg.addColorStop(1, '#040203');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (let k = 0; k < 3; k++) {
+    ctx.fillStyle = `rgba(255,205,150,${.045 + .03 * Math.sin(t * .8 + k * 2)})`;
+    ctx.beginPath(); ctx.moveTo(-10 + k * 16, 0); ctx.lineTo(28 + k * 16, 0); ctx.lineTo(125 + k * 38, H); ctx.lineTo(40 + k * 38, H); ctx.fill();
+  }
+  loveText(t);
+  const sw = clamp((t - 2) / 2);
+  swirlDraw(t, false, sw);
+  if (R3) { update3D(t); R3.render(scene, cam); ctx.drawImage(glc, 0, 0); }
+  swirlDraw(t, true, sw);
+  const pf = clamp((t - 1.5) / 2);
+  for (const p of parts) {
+    if (!reduce) { p.y += p.vy * dt; if (p.y > H + 4) { p.y = -4; p.x = Math.random() * W; } }
+    ctx.globalAlpha = pf; ctx.fillStyle = p.c;
+    ctx.fillRect(Math.round(p.x + Math.sin(t * 1.4 + p.ph) * 5), Math.round(p.y), p.s, p.s - (p.s > 2 ? 1 : 0));
+  }
+  ctx.globalAlpha = 1;
+  dither();
+  const n = Math.floor(Math.max(0, t - 1) * 45);
+  codeEl.textContent = SRC.slice(0, reduce ? SRC.length : n).split('\n').slice(-6).join('\n') + (Math.floor(t * 2) % 2 ? '\u258C' : '');
+  if (!reduce) requestAnimationFrame(frame);
+}
+ctx.imageSmoothingEnabled = false;
+requestAnimationFrame(frame);
+if (document.fonts && document.fonts.load) document.fonts.load('20px Pacifico');
+if (reduce) document.fonts.ready.then(() => requestAnimationFrame(frame));
+</script>
+</body>
+</html>
